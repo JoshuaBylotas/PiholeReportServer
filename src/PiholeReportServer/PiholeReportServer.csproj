@@ -17,6 +17,8 @@
 
     <!-- CSV export -->
     <PackageReference Include="CsvHelper" Version="33.1.0" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
   <ItemGroup>

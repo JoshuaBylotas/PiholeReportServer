@@ -241,3 +241,12 @@ FROM dbo.PiholeQueries;
 
 Anything above ~5 minutes means the loader on the Pi-hole host needs attention — see
 [the bad-row failure mode](05-pihole-sqlsync.md#the-bad-row-failure-mode--read-this-before-you-trust-restartalways).
+
+## MCP endpoint
+
+When configured with `Mcp:ApiKey`, the app exposes an MCP Streamable HTTP endpoint at
+`/mcp`. Store the key outside source control, pass it in the `X-Api-Key` header, and
+expose the endpoint only over HTTPS. Leave the key unset to keep MCP disabled. The
+endpoint only runs catalogued reports and caps each response; it does not expose raw
+SQL or device/DNS write operations. See the repository README for local user-secrets
+setup and the configurable row cap.

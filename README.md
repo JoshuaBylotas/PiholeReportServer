@@ -28,6 +28,7 @@ Pi-hole (FTL/SQLite) ──► pihole-sqlsync ──► SQL Server ──► Pi-
 - **A guarded SQL console** — `SELECT`-only screening over comment- and literal-stripped
   SQL, a `db_datareader`-only login, a row cap and a statement timeout.
 - **CSV export** from every result.
+- **MCP Streamable HTTP endpoint** at `/mcp`, exposing catalogued read-only reports behind an `X-Api-Key` secret.
 - **Four SQL authentication modes**, from a plain read-only login through to Entra
   on-behalf-of, so the database can see the real user where the platform supports it.
 - **Pinecrest-styled UI** — pine green and warm gold on cream, Fraunces over Inter.
@@ -80,6 +81,23 @@ Full setup lives in [`docs/`](docs/README.md):
 | [Reports](docs/07-reports.md) | The library, and how to add your own |
 | [Troubleshooting](docs/08-troubleshooting.md) | Symptoms → causes → fixes |
 
+## MCP integration
+
+The optional MCP Streamable HTTP endpoint is `/mcp`. It exposes `list_reports` and
+`run_report`; arbitrary SQL and device/DNS changes are not exposed. Requests must
+include the configured `X-Api-Key` header, and the MCP endpoint is unavailable while
+the key is blank. Do not commit the key. Configure it as a user secret during
+development:
+
+```powershell
+dotnet user-secrets --project src/PiholeReportServer set "Mcp:ApiKey" "<LONG_RANDOM_SECRET>"
+```
+
+For a deployment, set the `Mcp__ApiKey` environment variable from your secret store.
+The default MCP row limit is 250; `Reporting:McpMaxRows` can lower it and is hard-capped
+at 500. Publish the endpoint only through HTTPS and an approved network boundary.
+A shared key grants access to the same report data available to the application SQL
+identity; rotate it by replacing the stored secret and restarting the application.
 ## A note on Entra ID and SQL Server
 
 The application is fully gated by Entra ID. Whether the *database* also sees the

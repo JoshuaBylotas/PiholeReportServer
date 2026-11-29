@@ -16,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<SqlOptions>(builder.Configuration.GetSection(SqlOptions.SectionName));
 builder.Services.Configure<ReportingOptions>(builder.Configuration.GetSection(ReportingOptions.SectionName));
 builder.Services.Configure<AiOptions>(builder.Configuration.GetSection(AiOptions.SectionName));
+builder.Services.Configure<McpOptions>(builder.Configuration.GetSection(McpOptions.SectionName));
 
 // ── Entra ID sign-in ─────────────────────────────────────────────────────────
 // The default challenge scheme must be the OpenID Connect scheme that
@@ -41,6 +42,10 @@ var sqlScope = builder.Configuration["Sql:TokenScope"]
 var authentication = builder.Services
     .AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
+
+builder.Services.AddAuthentication()
+    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, McpApiKeyAuthenticationHandler>(
+        McpApiKeyAuthenticationHandler.SchemeName, _ => { });
 
 (sqlNeedsEntraToken
         ? authentication.EnableTokenAcquisitionToCallDownstreamApi([sqlScope])
@@ -180,6 +185,10 @@ builder.Services.AddHttpClient<AiClient>()
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
     });
 builder.Services.AddScoped<AiAgent>();
+builder.Services.AddScoped<ReportMcpTools>();
+builder.Services.AddMcpServer()
+    .WithHttpTransport(options => options.Stateless = true)
+    .WithTools<ReportMcpTools>();
 // Singleton, like ResultCache: an Analyst conversation has to outlive the request
 // that added a turn to it, or every follow-up would start from nothing.
 builder.Services.AddSingleton<ConversationStore>();
@@ -240,6 +249,17 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapRazorPages();
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetValue<string>("Mcp:ApiKey")))
+{
+    app.MapMcp("/mcp")
+        .RequireAuthorization(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(McpApiKeyAuthenticationHandler.SchemeName)
+            .RequireAuthenticatedUser()
+            .Build());
+}
+else
+{
+    app.MapMethods("/mcp/{**path}", ["GET", "POST", "DELETE"], () => Results.NotFound());
+}
 app.MapHealthChecks("/healthz").AllowAnonymous();
 
 // One line per start, in the app's own category so it reaches the event log at

@@ -37,4 +37,7 @@ public sealed class ReportingOptions
     /// gated behind the SqlAuthor authorization policy.
     /// </summary>
     public bool EnableRawSql { get; set; } = true;
+
+    /// <summary>Maximum rows returned from one MCP report call.</summary>
+    public int McpMaxRows { get; set; } = 250;
 }
