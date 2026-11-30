@@ -56,6 +56,24 @@ public class McpApiKeyAuthenticationTests
         Assert.False((await handler.AuthenticateAsync()).Succeeded);
     }
 
+    [Fact]
+    public async Task Missing_key_challenges_with_api_key_header()
+    {
+        var handler = new McpApiKeyAuthenticationHandler(
+            new TestOptionsMonitor<AuthenticationSchemeOptions>(new()),
+            NullLoggerFactory.Instance,
+            UrlEncoder.Default,
+            Options.Create(new McpOptions { ApiKey = "test-secret" }));
+        var context = new DefaultHttpContext();
+
+        await handler.InitializeAsync(
+            new AuthenticationScheme(McpApiKeyAuthenticationHandler.SchemeName, null, typeof(McpApiKeyAuthenticationHandler)),
+            context);
+        await handler.ChallengeAsync(new AuthenticationProperties());
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+        Assert.Equal(McpApiKeyAuthenticationHandler.HeaderName, context.Response.Headers.WWWAuthenticate);
+    }
     private sealed class TestOptionsMonitor<T>(T value) : IOptionsMonitor<T> where T : class
     {
         public T CurrentValue => value;

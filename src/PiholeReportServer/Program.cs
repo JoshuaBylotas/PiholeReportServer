@@ -265,10 +265,12 @@ if (!mcpPath.StartsWith("/", StringComparison.Ordinal) || mcpPath.Contains("..",
 
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetValue<string>("Mcp:ApiKey")))
 {
+    var mcpPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(McpApiKeyAuthenticationHandler.SchemeName)
+        .RequireAuthenticatedUser()
+        .Build();
     app.MapMcp(mcpPath)
-        .RequireAuthorization(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(McpApiKeyAuthenticationHandler.SchemeName)
-            .RequireAuthenticatedUser()
-            .Build());
+        .AllowAnonymous()
+        .RequireAuthorization(mcpPolicy);
 }
 else
 {
