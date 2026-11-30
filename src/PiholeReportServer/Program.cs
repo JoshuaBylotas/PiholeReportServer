@@ -224,6 +224,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 var app = builder.Build();
 
+// A dedicated IIS application can mount this instance below /MCP without
+// changing the routes or files served by the existing root site.
+var applicationPath = builder.Configuration["ASPNETCORE_APPL_PATH"];
+if (!string.IsNullOrWhiteSpace(applicationPath) && applicationPath != "/")
+{
+    app.UsePathBase(applicationPath);
+}
+
 app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
@@ -249,16 +257,22 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapRazorPages();
+var mcpPath = builder.Configuration["Mcp:Path"] ?? "/mcp";
+if (!mcpPath.StartsWith("/", StringComparison.Ordinal) || mcpPath.Contains("..", StringComparison.Ordinal))
+{
+    throw new InvalidOperationException("Mcp:Path must be an application-local absolute path, such as /mcp.");
+}
+
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetValue<string>("Mcp:ApiKey")))
 {
-    app.MapMcp("/mcp")
+    app.MapMcp(mcpPath)
         .RequireAuthorization(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(McpApiKeyAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser()
             .Build());
 }
 else
 {
-    app.MapMethods("/mcp/{**path}", ["GET", "POST", "DELETE"], () => Results.NotFound());
+    app.MapMethods($"{mcpPath}/{{**path}}", ["GET", "POST", "DELETE"], () => Results.NotFound());
 }
 app.MapHealthChecks("/healthz").AllowAnonymous();
 

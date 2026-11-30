@@ -207,6 +207,7 @@ public class AiEndpointSelectorTests
     [Theory]
     [InlineData("")]                       // the shipped default in appsettings.json
     [InlineData("   ")]
+    [InlineData(" http://10.20.0.139:11434 ")]
     [InlineData("10.20.0.139:11434")]      // the scheme left off
     public void An_unusable_endpoint_is_constructible_and_only_fails_when_called(string endpoint)
     {
