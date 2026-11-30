@@ -82,6 +82,18 @@
       ]
     },
     {
+      "id": "last-lookups",
+      "title": "Recent lookups for a client",
+      "summary": "The most recent queries one client made, newest first - answers \"what was the last lookup from this device\".",
+      "category": "Clients",
+      "order": 25,
+      "parameters": [
+        { "name": "client", "label": "Client MAC or IP", "kind": "Text", "help": "Prefer the MAC (aa:bb:cc:dd:ee:ff); an IP is matched too." },
+        { "name": "from", "label": "From", "kind": "DateTime", "default": "-24h" },
+        { "name": "to", "label": "To", "kind": "DateTime", "default": "now" },
+        { "name": "top", "label": "Rows", "kind": "Int", "default": "50" }
+      ]
+    },    {
       "id": "new-domains",
       "title": "Newly seen domains",
       "summary": "Domains whose very first appearance anywhere in the warehouse falls inside the window - useful for spotting new services or beaconing.",
