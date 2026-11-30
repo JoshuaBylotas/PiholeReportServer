@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using PiholeReportServer.Configuration;
 using PiholeReportServer.Models;
@@ -45,25 +46,42 @@ public sealed class ReportMcpTools
     }).ToArray();
 
     [McpServerTool(Name = "run_report", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Run a published read-only report by ID. Parameters are JSON scalar values keyed by declared parameter names. Date/time values are UTC. Results are row-capped.")]
+    [Description("Run a published read-only report by ID. Parameters are JSON scalar values keyed by declared parameter names. Date/time values are UTC and accept ISO 8601 or relative forms such as now, today, -24h or -7d. Omitted parameters use their declared defaults. Results are row-capped.")]
     public async Task<object> RunReport(
         [Description("Report ID returned by list_reports.")] string reportId,
-        [Description("Optional JSON object of parameter values keyed by parameter name.")] JsonElement? parameters = null,
+        [Description("Optional JSON object of parameter values keyed by parameter name, e.g. {\"client\":\"10.20.0.144\",\"from\":\"-24h\"}.")] JsonElement? parameters = null,
         [Description("Maximum rows to return. Clamped to the configured MCP limit.")] int limit = 100,
         CancellationToken cancellationToken = default)
     {
+        // Clients see only McpException messages; anything else becomes a generic
+        // "An error occurred" that gives the model nothing to correct.
+        try
+        {
+            return await RunReportCoreAsync(reportId, parameters, limit, cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
+        {
+            throw new McpException(ex.Message, ex);
+        }
+    }
+
+    private async Task<object> RunReportCoreAsync(
+        string reportId,
+        JsonElement? parameters,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var nowUtc = DateTime.UtcNow;
+        var values = ParseParameters(parameters);
+
         if (string.IsNullOrWhiteSpace(reportId) || reportId.Length > 100)
         {
             throw new InvalidOperationException("A valid report ID is required.");
         }
 
-        var report = _catalog.Find(reportId);
-        if (report is null)
-        {
-            throw new InvalidOperationException("Unknown report ID. Call list_reports to see available reports.");
-        }
+        var report = _catalog.Find(reportId)
+            ?? throw new InvalidOperationException("Unknown report ID. Call list_reports to see available reports.");
 
-        var values = ParseParameters(parameters);
         foreach (var name in values.Keys)
         {
             if (!report.Parameters.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
@@ -74,10 +92,21 @@ public sealed class ReportMcpTools
 
         foreach (var parameter in report.Parameters)
         {
-            var wasSupplied = values.TryGetValue(parameter.Name, out var actual);
+            var wasSupplied = values.TryGetValue(parameter.Name, out var actual)
+                && !string.IsNullOrWhiteSpace(actual);
             if (!wasSupplied && !string.IsNullOrWhiteSpace(parameter.Default))
             {
-                actual = ReportCatalog.ResolveDefault(parameter, DateTime.UtcNow);
+                actual = ReportCatalog.ResolveDefault(parameter, nowUtc);
+            }
+            else if (wasSupplied && parameter.Kind is ParameterKind.Date or ParameterKind.DateTime)
+            {
+                // Accept the same relative forms the manifest uses for its defaults.
+                actual = ReportCatalog.ResolveDefault(
+                    new ReportParameter { Kind = parameter.Kind, Default = actual!.Trim() }, nowUtc);
+            }
+
+            if (actual is not null)
+            {
                 values[parameter.Name] = actual;
             }
 
@@ -109,7 +138,7 @@ public sealed class ReportMcpTools
         };
     }
 
-    private static void ValidateParameter(ReportParameter parameter, string value)
+    internal static void ValidateParameter(ReportParameter parameter, string value)
     {
         var valid = parameter.Kind switch
         {
@@ -127,12 +156,32 @@ public sealed class ReportMcpTools
             throw new InvalidOperationException($"'{value}' is not a valid {parameter.Kind} value for '{parameter.Name}'.");
         }
     }
-    private static Dictionary<string, string?> ParseParameters(JsonElement? input)
+    internal static Dictionary<string, string?> ParseParameters(JsonElement? input)
     {
         var values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         if (input is null || input.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
             return values;
+        }
+
+        // Some clients serialise the object into a string; unwrap it once.
+        if (input.Value.ValueKind == JsonValueKind.String)
+        {
+            var text = input.Value.GetString();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return values;
+            }
+
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                return ParseParameters(doc.RootElement.Clone());
+            }
+            catch (JsonException)
+            {
+                throw new InvalidOperationException("Parameters must be a JSON object, e.g. {\"client\":\"10.20.0.144\"}.");
+            }
         }
 
         if (input.Value.ValueKind != JsonValueKind.Object)
