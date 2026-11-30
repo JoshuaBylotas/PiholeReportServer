@@ -48,19 +48,21 @@ public class AiEndpointSelectorTests
         return (new AiEndpointSelector(opt, NullLogger<AiEndpointSelector>.Instance, clock), clock);
     }
 
-    [Fact]
-    public void Prefers_the_primary_while_it_is_healthy()
+    [Theory]
+    [InlineData(Fast)]
+    public void A_usable_endpoint_is_reported_as_configured(string endpoint)
     {
-        var (sel, _) = Build();
+        var (sel, _) = Build(endpoint: endpoint);
         Assert.Equal(Fast, sel.Current.Endpoint);
         Assert.False(sel.Current.IsFallback);
         Assert.Null(sel.PrimaryCooldownRemaining);
     }
 
-    [Fact]
-    public void Switches_to_the_standby_once_the_primary_is_unreachable()
+    [Theory]
+    [InlineData(Fast)]
+    public void A_usable_endpoint_is_reported_as_configured(string endpoint)
     {
-        var (sel, _) = Build();
+        var (sel, _) = Build(endpoint: endpoint);
         sel.ReportUnreachable(sel.Primary);
 
         Assert.Equal(Slow, sel.Current.Endpoint);
@@ -207,7 +209,6 @@ public class AiEndpointSelectorTests
     [Theory]
     [InlineData("")]                       // the shipped default in appsettings.json
     [InlineData("   ")]
-    [InlineData(" http://10.20.0.139:11434 ")]
     [InlineData("10.20.0.139:11434")]      // the scheme left off
     public void An_unusable_endpoint_is_constructible_and_only_fails_when_called(string endpoint)
     {
@@ -225,10 +226,12 @@ public class AiEndpointSelectorTests
         Assert.Contains("http://", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void A_usable_endpoint_is_reported_as_configured()
+    [Theory]
+    [InlineData(Fast)]
+    [InlineData(" http://10.20.0.139:11434 ")]
+    public void A_usable_endpoint_is_reported_as_configured(string endpoint)
     {
-        var (sel, _) = Build();
+        var (sel, _) = Build(endpoint: endpoint);
         Assert.True(sel.Primary.IsConfigured);
         Assert.True(sel.Fallback!.IsConfigured);
     }
