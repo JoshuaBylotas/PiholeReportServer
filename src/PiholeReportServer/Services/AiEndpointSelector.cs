@@ -8,7 +8,7 @@ public sealed record AiTarget
 {
     public AiTarget(string endpoint, string model, bool isFallback)
     {
-        Endpoint = endpoint.TrimEnd('/');
+        Endpoint = endpoint.Trim().TrimEnd('/');
         Model = model;
         IsFallback = isFallback;
 
@@ -18,7 +18,8 @@ public sealed record AiTarget
         // application failed to start whenever the AI features were simply left off.
         // A target with no address is a legitimate state; it just cannot be called.
         // Fully qualified: the instance method Uri(string) below shadows the type here.
-        BaseUri = System.Uri.TryCreate(Endpoint + "/", UriKind.Absolute, out var baseUri)
+        BaseUri = !string.IsNullOrWhiteSpace(Endpoint) &&
+                  System.Uri.TryCreate(Endpoint + "/", UriKind.Absolute, out var baseUri)
             ? baseUri
             : null;
     }

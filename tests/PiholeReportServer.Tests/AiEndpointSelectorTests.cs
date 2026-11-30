@@ -224,10 +224,12 @@ public class AiEndpointSelectorTests
         Assert.Contains("http://", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void A_usable_endpoint_is_reported_as_configured()
+    [Theory]
+    [InlineData(Fast)]
+    [InlineData(" http://10.20.0.139:11434 ")]
+    public void A_usable_endpoint_is_reported_as_configured(string endpoint)
     {
-        var (sel, _) = Build();
+        var (sel, _) = Build(endpoint: endpoint);
         Assert.True(sel.Primary.IsConfigured);
         Assert.True(sel.Fallback!.IsConfigured);
     }
