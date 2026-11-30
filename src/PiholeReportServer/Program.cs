@@ -69,7 +69,7 @@ builder.Services.AddAuthorization(options =>
         }
     });
 
-    options.AddPolicy(AuthorizationPolicies.SqlAuthor, policy =>
+options.AddPolicy(AuthorizationPolicies.SqlAuthor, policy =>
     {
         policy.RequireAuthenticatedUser();
         policy.RequireRole(AppRoles.SqlAuthor);
@@ -89,17 +89,12 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole(AppRoles.DeviceEditor);
     });
 
-    // Every endpoint requires an authenticated user unless it opts out with
-    // [AllowAnonymous]. This is the "whole website is secured by Entra ID"
-    // requirement, enforced centrally rather than page by page.
-    options.FallbackPolicy = options.GetPolicy(AuthorizationPolicies.Viewer);
 });
 
 builder.Services.AddRazorPages(options =>
     {
         options.Conventions.AuthorizeFolder("/", AuthorizationPolicies.Viewer);
     })
-    .AddMvcOptions(options => options.Filters.Add(new AuthorizeFilter(AuthorizationPolicies.Viewer)))
     .AddMicrosoftIdentityUI();
 
 // ── Application services ─────────────────────────────────────────────────────
@@ -269,7 +264,6 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration.GetValue<string>("Mcp:ApiKe
         .RequireAuthenticatedUser()
         .Build();
     app.MapMcp(mcpPath)
-        .AllowAnonymous()
         .RequireAuthorization(mcpPolicy);
 }
 else
