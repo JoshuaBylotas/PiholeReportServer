@@ -48,21 +48,19 @@ public class AiEndpointSelectorTests
         return (new AiEndpointSelector(opt, NullLogger<AiEndpointSelector>.Instance, clock), clock);
     }
 
-    [Theory]
-    [InlineData(Fast)]
-    public void A_usable_endpoint_is_reported_as_configured(string endpoint)
+    [Fact]
+    public void Prefers_the_primary_while_it_is_healthy()
     {
-        var (sel, _) = Build(endpoint: endpoint);
+        var (sel, _) = Build();
         Assert.Equal(Fast, sel.Current.Endpoint);
         Assert.False(sel.Current.IsFallback);
         Assert.Null(sel.PrimaryCooldownRemaining);
     }
 
-    [Theory]
-    [InlineData(Fast)]
-    public void A_usable_endpoint_is_reported_as_configured(string endpoint)
+    [Fact]
+    public void Switches_to_the_standby_once_the_primary_is_unreachable()
     {
-        var (sel, _) = Build(endpoint: endpoint);
+        var (sel, _) = Build();
         sel.ReportUnreachable(sel.Primary);
 
         Assert.Equal(Slow, sel.Current.Endpoint);
